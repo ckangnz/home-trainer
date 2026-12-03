@@ -760,6 +760,8 @@ function DoneView({
           </section>
         ) : null}
 
+        <AdUnit placement="page" className="page-ad done__ad" />
+
         {stretches.length > 0 ? (
           <section className="card done__cooldown">
             <div className="section__head">
