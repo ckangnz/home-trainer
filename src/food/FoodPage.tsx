@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { usePageMeta } from '@/app/meta'
 import { Icon } from '@/app/Icons'
+import { AdUnit } from '@/ads/AdUnit'
 import { useToast } from '@/app/Toast'
 import { toDateKey } from '@/history/streaks'
 import { useFormat, useT } from '@/i18n'
@@ -238,6 +239,8 @@ export function FoodPage() {
           <input type="checkbox" checked={prefs.shareWithFriends} onChange={(event) => toggleShare(event.target.checked)} />
         </label>
       </section>
+
+      <AdUnit placement="page" className="page-ad" />
     </div>
   )
 }
