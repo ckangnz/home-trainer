@@ -18,6 +18,7 @@ import { useContent, useFormat, useLanguage, useT, type TFunction } from '@/i18n
 import './home.css'
 import { ExerciseFigure } from '@/components/ExerciseFigure'
 import { FoodToday } from '@/food/FoodToday'
+import { AdUnit } from '@/ads/AdUnit'
 
 function greeting(t: TFunction, date: Date): string {
   const hour = date.getHours()
@@ -225,6 +226,8 @@ export function HomePage() {
           ))}
         </div>
       </section>
+
+      <AdUnit placement="page" className="page-ad" />
 
       {sharing ? (
         <ShareDialog
