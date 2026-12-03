@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { GEAR_ORDER } from '@/exercises/labels'
 import { CURATED_WORKOUTS } from '@/workouts/curated'
@@ -21,6 +21,7 @@ import { Icon } from '@/app/Icons'
 import { useContent, useT, workoutSearchText } from '@/i18n'
 import './workouts.css'
 import { LibrarySwitch } from '@/components/LibrarySwitch'
+import { AdUnit } from '@/ads/AdUnit'
 
 const LEVELS = [1, 2, 3] as const
 
@@ -182,22 +183,25 @@ export function WorkoutsPage() {
           </div>
         )
       ) : (
-        GOAL_ORDER.map((goal) => {
+        GOAL_ORDER.map((goal, index) => {
           const workouts = CURATED_WORKOUTS.filter((workout) => workout.goal === goal)
           return workouts.length > 0 ? (
-            <section key={goal} className="section">
-              <div className="section__head">
-                <h2 className="section__title">{labels.goal[goal]}</h2>
-                <button type="button" className="section__link" onClick={() => update({ goal })}>
-                  {t('publicPages.workouts.seeAll', { count: workouts.length })}
-                </button>
-              </div>
-              <div className="workout-shelf">
-                {workouts.map((workout) => (
-                  <WorkoutCard key={workout.id} workout={workout} />
-                ))}
-              </div>
-            </section>
+            <Fragment key={goal}>
+              <section className="section">
+                <div className="section__head">
+                  <h2 className="section__title">{labels.goal[goal]}</h2>
+                  <button type="button" className="section__link" onClick={() => update({ goal })}>
+                    {t('publicPages.workouts.seeAll', { count: workouts.length })}
+                  </button>
+                </div>
+                <div className="workout-shelf">
+                  {workouts.map((workout) => (
+                    <WorkoutCard key={workout.id} workout={workout} />
+                  ))}
+                </div>
+              </section>
+              {index === 0 ? <AdUnit placement="page" className="page-ad" /> : null}
+            </Fragment>
           ) : null
         })
       )}
