@@ -2569,6 +2569,33 @@
   "cycleMs": 2600
  },
  {
+  "id": "two-hand-kettlebell-row",
+  "name": "Two-hand kettlebell row",
+  "category": "weights",
+  "tags": [
+   "upperBody"
+  ],
+  "muscles": [
+   "lats",
+   "upperBack",
+   "biceps",
+   "forearms"
+  ],
+  "equipment": "kettlebell",
+  "level": 1,
+  "impact": "low",
+  "sided": "symmetric",
+  "defaultTarget": {
+   "kind": "reps",
+   "reps": 15
+  },
+  "family": "row",
+  "variant": "Two-hand kettlebell",
+  "summary": "A bent-over row using both hands on the handle of one kettlebell.",
+  "catalog": "weights",
+  "cycleMs": 2600
+ },
+ {
   "id": "dumbbell-bench-press",
   "name": "Dumbbell bench press",
   "category": "weights",

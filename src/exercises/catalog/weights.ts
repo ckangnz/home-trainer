@@ -55,6 +55,8 @@ const frontRaiseUp = pose(STAND_HOLD, arms([90, 6]))
 const HINGE: PoseSpec = { root: [-0.21, 0.89], torso: 64, neck: -16, legL: flat(0), legR: flat(0) }
 const rowDown = pose(STAND, HINGE, arms([64, 4]), NEUTRAL)
 const rowUp = pose(STAND, HINGE, arms([4, 72]), NEUTRAL)
+const rowWaist = solveSpec(rowDown, 'side').points.waist
+const twoHandRowUp = pose(rowDown, arms(hand([rowWaist[0] + 0.18, rowWaist[1] - 0.06], -90)))
 
 const BENCH_ROW: Prop = { kind: 'bench', x0: -0.6, x1: 0.72 }
 const benchRowBase: PoseSpec = {
@@ -446,6 +448,32 @@ export const WEIGHTS: Exercise[] = [
       'Lower the kettlebell under control. Repeat on the other side.',
     ],
     tips: ['Keep your back neutral and avoid yanking the kettlebell.'],
+  },
+  {
+    id: 'two-hand-kettlebell-row',
+    name: 'Two-hand kettlebell row',
+    category: 'weights',
+    tags: ['upperBody'],
+    muscles: ['lats', 'upperBack', 'biceps', 'forearms'],
+    equipment: 'kettlebell',
+    level: 1,
+    impact: 'low',
+    sided: 'symmetric',
+    defaultTarget: { kind: 'reps', reps: 15 },
+    family: 'row',
+    variant: 'Two-hand kettlebell',
+    animation: anim('side', [key(rowDown, 1300, 150), key(twoHandRowUp, 1000, 150)], {
+      props: [{ kind: 'kettlebell', hand: 'both' }],
+      thumb: 1,
+    }),
+    summary: 'A bent-over row using both hands on the handle of one kettlebell.',
+    steps: [
+      'Hold one kettlebell by the handle with both hands, soften your knees, and hinge at your hips.',
+      'Let the kettlebell hang beneath your shoulders while keeping your back neutral.',
+      'Pull both elbows back and draw the kettlebell toward your lower ribs.',
+      'Lower it under control. One pull with both arms counts as one rep.',
+    ],
+    tips: ['Keep your torso still and avoid swinging the kettlebell.'],
   },
   {
     id: 'dumbbell-bench-press',
