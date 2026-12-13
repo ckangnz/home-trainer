@@ -7,6 +7,10 @@ const marchStand = pose(STAND, arms([6, 28]))
 const marchLeft = pose(STAND, { legL: [84, 96, 18], armL: [-26, 40], armR: [46, 70] })
 const marchRight = pose(STAND, { legR: [84, 96, 18], armL: [46, 70], armR: [-26, 40] })
 
+const kneeRaiseStand = pose(STAND, arms([12, 60]))
+const kneeRaiseLeft = pose(kneeRaiseStand, { legL: [88, 96, 18] })
+const kneeRaiseRight = pose(kneeRaiseStand, { legR: [88, 96, 18] })
+
 const twistBase = pose(STAND_FRONT, { root: [0, HIP - 0.006], legL: flat(0.16), legR: flat(-0.16) })
 const twistOpen = { upper: 0.9, fore: 0.9 }
 const twistAcross = { upper: 0.62, fore: 0.85 }
@@ -98,6 +102,30 @@ export const WARM_UP: Exercise[] = [
       'Set each foot down softly to keep the movement quiet and easy on your joints.',
       'Stand up straight rather than leaning back as your knees lift.',
     ],
+  },
+  {
+    id: 'standing-knee-raise',
+    name: 'Standing knee raise',
+    category: 'warmup',
+    tags: ['core'],
+    muscles: ['hipFlexors', 'abs', 'quads'],
+    equipment: 'none',
+    level: 1,
+    impact: 'low',
+    sided: 'alternating',
+    defaultTarget: { kind: 'reps', reps: 20 },
+    animation: anim('side', [
+      key(kneeRaiseStand, 380), key(kneeRaiseLeft, 450, 150),
+      key(kneeRaiseStand, 380), key(kneeRaiseRight, 450, 150),
+    ], { thumb: 1 }),
+    summary: 'An alternating knee lift from a tall standing position, with no jump.',
+    steps: [
+      'Stand tall with your feet about hip-width apart.',
+      'Shift your weight onto one foot and lift the other knee toward hip height without leaning back.',
+      'Lower your foot under control, then lift the other knee.',
+      'Count each knee lift as one rep.',
+    ],
+    tips: ['Keep your standing foot planted and use a smaller lift if you lose balance.'],
   },
   {
     id: 'torso-twists',

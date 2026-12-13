@@ -1578,6 +1578,30 @@
   "cycleMs": 1160
  },
  {
+  "id": "standing-knee-raise",
+  "name": "Standing knee raise",
+  "category": "warmup",
+  "tags": [
+   "core"
+  ],
+  "muscles": [
+   "hipFlexors",
+   "abs",
+   "quads"
+  ],
+  "equipment": "none",
+  "level": 1,
+  "impact": "low",
+  "sided": "alternating",
+  "defaultTarget": {
+   "kind": "reps",
+   "reps": 20
+  },
+  "summary": "An alternating knee lift from a tall standing position, with no jump.",
+  "catalog": "warmup",
+  "cycleMs": 1960
+ },
+ {
   "id": "torso-twists",
   "name": "Standing torso twists",
   "category": "warmup",
@@ -2514,6 +2538,33 @@
   "summary": "A supported one-arm row with your knee and hand on a bench that builds a strong back and lats.",
   "family": "row",
   "variant": "Single-arm",
+  "catalog": "weights",
+  "cycleMs": 2600
+ },
+ {
+  "id": "kettlebell-row",
+  "name": "Kettlebell row",
+  "category": "weights",
+  "tags": [
+   "upperBody"
+  ],
+  "muscles": [
+   "lats",
+   "upperBack",
+   "biceps",
+   "forearms"
+  ],
+  "equipment": "kettlebell",
+  "level": 1,
+  "impact": "low",
+  "sided": "perSide",
+  "defaultTarget": {
+   "kind": "reps",
+   "reps": 10
+  },
+  "family": "row",
+  "variant": "Kettlebell",
+  "summary": "A bench-supported, one-arm kettlebell row for your upper back and lats.",
   "catalog": "weights",
   "cycleMs": 2600
  },
