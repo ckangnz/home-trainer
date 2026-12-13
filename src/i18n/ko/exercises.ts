@@ -1125,6 +1125,7 @@ export const EXERCISES_KO: Record<string, ExerciseText> = {
     tips: ['처음부터 끝까지 덤벨을 다리에 가깝게 유지해요.', '가슴을 숙인다기보다 엉덩이를 뒤로 뺀다고 생각해요.'],
   },
   'kettlebell-row': {
+    variant: '케틀벨',
     name: '케틀벨 로우',
     summary: '벤치를 짚고 한 손으로 케틀벨을 당겨 등 위쪽과 광배근을 쓰는 동작이에요.',
     steps: [
