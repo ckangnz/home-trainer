@@ -130,6 +130,11 @@ The privacy policy at `/privacy` already includes the required advertising-cooki
    torso, so seated poses with knees toward the viewer read better in side view.
 4. Run `CATALOG=<file> npx vitest run src/exercises/catalog.test.ts` (floor penetration, unreachable contacts, props,
    and content rules) and `CATALOG=<file> npm run figures` to review the contact sheet.
+5. **Add recorded coaching audio in the same change.** Generate the exercise name and first form tip for every
+   trainer in Korean and English. With a free, no-billing Gemini key configured (see `env.example`), run
+   `npm run voices -- --trainer=all --lang=all`. Commit the WAV files and updated manifests under `public/voices/`.
+   Before merging, run `npm run voices -- --trainer=all --lang=all --dry-run` and check that every pack reports
+   `0 to go`. See [coach voice packs](docs/voice-coach.md) and [agent checklist](AGENTS.md).
 
 ## Project layout
 
