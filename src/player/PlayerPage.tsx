@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { EXERCISES, getExercise } from '@/exercises'
 import { getFullExercise, useExercisesLoaded } from '@/exercises/content'
 import { muscleLoad } from '@/exercises/muscles'
 import type { ExerciseInfo } from '@/exercises/types'
 import { useData } from '@/data/DataProvider'
 import { useAuth } from '@/auth/AuthProvider'
-import type { CompletionSource } from '@/data/models'
 import { AdUnit } from '@/ads/AdUnit'
 import { shouldRequestPauseAd } from '@/ads/policy'
 import { updateSettings, useSettings } from '@/settings/settings'
@@ -21,6 +20,8 @@ import { estimateCalories, workedMuscles, type WorkedExercise } from '@/workouts
 import { activityFor } from '@/health/activity'
 import type { HealthWorkout } from '@/health/export'
 import { HealthExportDialog } from '@/health/HealthExportDialog'
+import { Dialog } from '@/components/Dialog'
+import { checkpointWorkout, clearOngoingWorkout, readOngoingWorkout, writeOngoingWorkout, type OngoingWorkout, type WorkoutSession } from './ongoingWorkout'
 import { MuscleMap } from '@/components/MuscleMap'
 import { RoutineMuscles } from '@/components/RoutineMuscles'
 import { RoutineList, RoutineStats } from '@/components/RoutineList'
@@ -39,14 +40,7 @@ import { useAwardText } from '@/awards/text'
 import '@/awards/awards.css'
 import './player.css'
 
-interface Session {
-  title: string
-  body: RoutineBody
-  source: CompletionSource
-  exitTo: string
-}
-
-function sessionTitle(session: Session, content: Localizer, t: TFunction): string {
+function sessionTitle(session: WorkoutSession, content: Localizer, t: TFunction): string {
   const { source } = session
   if (source.kind === 'curated') {
     return content.workoutName({ id: source.id, name: session.title })
@@ -60,7 +54,7 @@ function sessionTitle(session: Session, content: Localizer, t: TFunction): strin
   return session.title
 }
 
-function sessionDescription(session: Session, content: Localizer, t: TFunction): string | undefined {
+function sessionDescription(session: WorkoutSession, content: Localizer, t: TFunction): string | undefined {
   const { source } = session
   if (source.kind === 'curated') {
     return content.workoutDescription({ id: source.id, description: session.body.description })
@@ -71,13 +65,13 @@ function sessionDescription(session: Session, content: Localizer, t: TFunction):
   return session.body.description
 }
 
-function useSessionText(session: Session): { title: string; description: string | undefined } {
+function useSessionText(session: WorkoutSession): { title: string; description: string | undefined } {
   const content = useContent()
   const t = useT()
   return { title: sessionTitle(session, content, t), description: sessionDescription(session, content, t) }
 }
 
-type Resolution = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; session: Session }
+type Resolution = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; session: WorkoutSession }
 
 function useSession(kind: string, id: string): Resolution {
   const { ready, getRoutine } = useData()
@@ -129,7 +123,20 @@ function useSession(kind: string, id: string): Resolution {
 
 export function PlayerPage() {
   const { kind = '', id = '' } = useParams()
-  const resolution = useSession(kind, id)
+  const { pathname } = useLocation()
+  const path = pathname.replace(/\/$/, '')
+  const { user } = useAuth()
+  const uid = `${path.startsWith('/dev/') ? 'dev:' : ''}${user?.uid ?? 'guest'}`
+  return <ResolvedPlayer key={`${uid}:${path}`} uid={uid} path={path} kind={kind} id={id} />
+}
+
+function ResolvedPlayer({ uid, path, kind, id }: { uid: string; path: string; kind: string; id: string }) {
+  const [restored] = useState(() => {
+    const current = readOngoingWorkout(uid)
+    return current?.path === path ? current : null
+  })
+  const fresh = useSession(kind, id)
+  const resolution: Resolution = restored ? { status: 'ready', session: restored.session } : fresh
   const content = useContent()
   const t = useT()
   usePageMeta(resolution.status === 'ready' ? sessionTitle(resolution.session, content, t) : t('player.pageTitle'))
@@ -153,11 +160,20 @@ export function PlayerPage() {
       </div>
     )
   }
-  return <LoadedSession key={`${kind}/${id}`} session={resolution.session} />
+  return <LoadedSession session={resolution.session} restored={restored} uid={uid} path={path} />
 }
 
-function LoadedSession({ session }: { session: Session }) {
-  const ids = useMemo(() => session.body.items.map((item) => item.exerciseId), [session])
+interface LoadedSessionProps {
+  session: WorkoutSession
+  restored: OngoingWorkout | null
+  uid: string
+  path: string
+}
+
+function LoadedSession(props: LoadedSessionProps) {
+  const { session, restored } = props
+  const ids = useMemo(() => restored?.steps.flatMap((step) => step.kind === 'work' ? [step.exerciseId] : [])
+    ?? session.body.items.map((item) => item.exerciseId), [restored, session])
   const ready = useExercisesLoaded(ids)
   const t = useT()
   if (!ready) {
@@ -167,7 +183,7 @@ function LoadedSession({ session }: { session: Session }) {
       </div>
     )
   }
-  return <PlayerSession session={session} />
+  return <PlayerSession {...props} />
 }
 
 const PAUSE_TITLE = {
@@ -231,7 +247,7 @@ function targetLabel(step: WorkStep, exercise: ExerciseInfo | undefined, t: TFun
   return base
 }
 
-function PlayerSession({ session }: { session: Session }) {
+function PlayerSession({ session, restored, uid, path }: LoadedSessionProps) {
   const [frozen] = useState(session)
   const navigate = useNavigate()
   const { addCompletion } = useData()
@@ -243,7 +259,7 @@ function PlayerSession({ session }: { session: Session }) {
   const text = useSessionText(frozen)
   const language = useLanguage()
   const coachContent = useContent()
-  const steps = useMemo(() => expandRoutine(frozen.body, getExercise), [frozen])
+  const steps = useMemo(() => restored?.steps ?? expandRoutine(frozen.body, getExercise), [restored, frozen])
   const totalWork = useMemo(() => workStepCount(steps), [steps])
   const coachContext = useMemo(
     () => ({
@@ -258,20 +274,62 @@ function PlayerSession({ session }: { session: Session }) {
     }),
     [settings.trainer, language, coachContent, t],
   )
-  const player = usePlayer(steps, coachContext)
+  const wallStart = useRef(restored?.startedAt ?? 0)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const wallEnd = useRef<number | null>(null)
+  const [otherWorkout, setOtherWorkout] = useState<OngoingWorkout | null>(null)
+  const persistence = useMemo(() => ({
+    restored,
+    checkpoint: (state: Parameters<typeof checkpointWorkout>[0], time: number, trainer = preferences.trainer) => {
+      const latest = readOngoingWorkout(uid)
+      if (latest && latest.startedAt !== wallStart.current) {
+        setSaveFailed(true)
+        return
+      }
+      const { title, source, exitTo, body: { name, defaults, items, description } } = frozen
+      setSaveFailed(!writeOngoingWorkout(uid, {
+        version: 1, path, startedAt: wallStart.current, trainer, steps,
+        session: { title, source, exitTo, body: { name, defaults, items, description } },
+        checkpoint: checkpointWorkout(state, time),
+      }))
+    },
+  }), [restored, uid, path, steps, frozen, preferences.trainer])
+  const player = usePlayer(steps, coachContext, persistence)
   const { state, now } = player
-  const wallStart = useRef(0)
   const recorded = useRef(new Set<number>())
   const [adKey, setAdKey] = useState<string | null>(null)
   const active = state.status === 'running' || state.status === 'paused'
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => active && currentLocation.pathname !== nextLocation.pathname)
+  const resumeOnStay = useRef(false)
+  const pauseForExit = player.pause
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (state.status === 'running') {
+      resumeOnStay.current = true
+      pauseForExit()
+    }
+  }, [blocker.state, pauseForExit, state.status])
+
+  const stay = () => {
+    blocker.reset?.()
+    if (resumeOnStay.current) player.resume()
+    resumeOnStay.current = false
+  }
+
   const stepKey = `${state.runId}:${state.status === 'finished' ? 'done' : state.index}`
 
   useWakeLock(settings.keepAwake && active)
 
   const start = useCallback(() => {
+    const existing = readOngoingWorkout(uid)
+    if (existing) {
+      setOtherWorkout(existing)
+      return
+    }
     wallStart.current = Date.now()
+    wallEnd.current = null
     player.start()
-  }, [player])
+  }, [player, uid])
 
   useEffect(() => {
     if (state.status === 'ready' || state.status === 'finished') {
@@ -288,15 +346,16 @@ function PlayerSession({ session }: { session: Session }) {
     if (!finished || state.startedAt === null || state.finishedAt === null) {
       return null
     }
-    const endedAt = wallStart.current + (state.finishedAt - state.startedAt)
+    const endedAt = wallEnd.current ?? Date.now()
     return summarize(text.title, state.workLog, Math.round(activeDurationMs(state, state.finishedAt)), settings.weightKg, wallStart.current, endedAt, frozen.source.kind === 'cooldown')
   }, [finished, state, text.title, settings.weightKg])
 
   useEffect(() => {
-    if (summary === null || state.completedWork === 0 || recorded.current.has(state.runId)) {
-      return
-    }
+    if (summary === null || recorded.current.has(state.runId)) return
     recorded.current.add(state.runId)
+    wallEnd.current = Date.parse(summary.health.endedAt)
+    clearOngoingWorkout(uid, wallStart.current)
+    if (state.completedWork === 0) return
     const completion = {
       id: `${frozen.source.kind}-${frozen.source.id}-${wallStart.current}`,
       title: frozen.title,
@@ -311,10 +370,11 @@ function PlayerSession({ session }: { session: Session }) {
       exerciseIds: [...new Set(summary.worked.map((entry) => entry.exercise.id))].slice(0, 80),
     }
     addCompletion(completion)
-  }, [summary, state.completedWork, state.runId, addCompletion, frozen, totalWork])
+  }, [summary, state.completedWork, state.runId, addCompletion, frozen, totalWork, uid])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (blocker.state === 'blocked' || otherWorkout) return
       if (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
         return
       }
@@ -338,14 +398,9 @@ function PlayerSession({ session }: { session: Session }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state, player, start])
+  }, [state, player, start, blocker.state, otherWorkout])
 
-  const exit = () => {
-    if (active && !window.confirm(t('player.confirmEnd'))) {
-      return
-    }
-    navigate(frozen.exitTo)
-  }
+  const exit = () => navigate(frozen.exitTo)
 
   const muted = !settings.voice && !settings.beeps
   const step = currentStep(state)
@@ -353,7 +408,7 @@ function PlayerSession({ session }: { session: Session }) {
   return (
     <div className="player" data-phase={state.status === 'finished' ? 'done' : state.status === 'ready' ? 'ready' : step?.kind}>
       <header className="player__top">
-        <button type="button" className="btn btn--ghost btn--icon" aria-label={t('player.endWorkout')} onClick={exit}>
+        <button type="button" className="btn btn--ghost btn--icon" aria-label={t('player.ongoing.leave')} onClick={exit}>
           <Icon name="close" />
         </button>
         <div className="player__progress" aria-label={t('player.progress')}>
@@ -398,22 +453,43 @@ function PlayerSession({ session }: { session: Session }) {
       {state.status === 'paused' ? (
         <div className="player__overlay" role="dialog" aria-label={t('player.paused')}>
           <div className="stack">
-            <h2 className="page__title">{t('player.paused')}</h2>
+            <h2 className="page__title">{t(restored ? 'player.ongoing.title' : 'player.paused')}</h2>
             <button type="button" className="btn btn--primary btn--lg" onClick={player.resume}>
               <Icon name="play" />
               {t('player.resume')}
             </button>
             <button type="button" className="btn btn--lg" onClick={exit}>
-              {t('player.endWorkout')}
+              {t('player.ongoing.leave')}
             </button>
           </div>
         </div>
       ) : null}
+      <Dialog open={blocker.state === 'blocked'} title={t('player.ongoing.leaveTitle')} onClose={stay}>
+        <p className="muted">{t(saveFailed ? 'player.ongoing.storageUnavailable' : 'player.ongoing.leaveBody')}</p>
+        <div className="row row--wrap">
+          <button type="button" className="btn btn--primary" onClick={stay}>{t('player.ongoing.stay')}</button>
+          <button type="button" className="btn" onClick={() => { player.pause(); blocker.proceed?.() }}>{t('player.ongoing.leave')}</button>
+        </div>
+      </Dialog>
+      <Dialog open={otherWorkout !== null} title={t('player.ongoing.title')} onClose={() => setOtherWorkout(null)}>
+        <p className="muted">{t('player.ongoing.replaceBody')}</p>
+        <div className="row row--wrap">
+          {otherWorkout && otherWorkout.path !== path ? (
+            <Link to={otherWorkout.path} className="btn btn--primary">{t('player.ongoing.resume')}</Link>
+          ) : null}
+          <button type="button" className="btn" onClick={() => {
+            if (!otherWorkout) return
+            clearOngoingWorkout(uid, otherWorkout.startedAt)
+            setOtherWorkout(null)
+            start()
+          }}>{t('player.ongoing.replace')}</button>
+        </div>
+      </Dialog>
     </div>
   )
 }
 
-function ReadyView({ session, onStart }: { session: Session; onStart: () => void }) {
+function ReadyView({ session, onStart }: { session: WorkoutSession; onStart: () => void }) {
   const preferences = useSettings()
   const sessionTrainer = useWorkoutTrainer()
   const settings = { ...preferences, trainer: sessionTrainer ?? preferences.trainer }
@@ -657,7 +733,7 @@ function DoneView({
   streak,
   onAgain,
 }: {
-  session: Session
+  session: WorkoutSession
   summary: SessionSummary | null
   durationMs: number
   exercises: number

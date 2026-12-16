@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/App'
 import { AppRoutes } from '@/app/routes'
@@ -11,13 +11,8 @@ import { updateSettings } from '@/settings/settings'
 vi.mock('@/data/config', () => ({ firebaseConfig: null, isFirebaseConfigured: false }))
 
 function renderAt(path: string) {
-  return render(
-    <AppProviders>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </AppProviders>,
-  )
+  const router = createMemoryRouter([{ path: '*', element: <AppRoutes /> }], { initialEntries: [path] })
+  return render(<AppProviders><RouterProvider router={router} /></AppProviders>)
 }
 
 async function advance(ms: number) {
@@ -37,6 +32,7 @@ describe('workout player in Korean', () => {
   })
 
   beforeEach(() => {
+    localStorage.clear()
     vi.useFakeTimers({
       shouldAdvanceTime: true,
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'],

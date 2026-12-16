@@ -9,9 +9,9 @@ export function pickWorkoutTrainer(last: TrainerId | null, random = Math.random)
   const pool = TRAINER_ORDER.filter(id => id !== last)
   return pool[Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)))]
 }
-export function startSessionTrainer(): TrainerId {
+export function startSessionTrainer(restored?: TrainerId): TrainerId {
   const settings = getSettings()
-  active = settings.randomTrainer ? pickWorkoutTrainer(previous) : settings.trainer
+  active = restored ?? (settings.randomTrainer ? pickWorkoutTrainer(previous) : settings.trainer)
   if (settings.randomTrainer) previous = active
   listeners.forEach(fn => fn())
   return active

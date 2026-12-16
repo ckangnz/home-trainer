@@ -5,6 +5,7 @@ import { getSettings } from '@/settings/settings'
 import { startSessionTrainer, endSessionTrainer } from './sessionTrainer'
 import { TRAINERS } from '@/figure/look'
 import { announcementAtoms, cuesBetween, entryAnnouncement, type Cue, type CoachContext } from './cues'
+import { restoreWorkout, type OngoingWorkout } from './ongoingWorkout'
 import { atomsDurationMs } from './voicepack'
 import {
   completeReps,
@@ -52,12 +53,19 @@ export interface PlayerControls {
   extend: (ms: number) => void
 }
 
-export function usePlayer(steps: PlaybackStep[], coachContext: CoachContext): PlayerControls {
-  const [state, setState] = useState(() => createPlayer(steps))
+interface Persistence {
+  restored: OngoingWorkout | null
+  checkpoint: (state: PlayerState, time: number, trainer: CoachContext['trainer']) => void
+}
+
+export function usePlayer(steps: PlaybackStep[], coachContext: CoachContext, persistence?: Persistence): PlayerControls {
   const [now, setNow] = useState(clockNow)
+  const [state, setState] = useState(() => persistence?.restored ? restoreWorkout(persistence.restored, now) : createPlayer(steps))
   const stateRef = useRef(state)
   const lastTimeRef = useRef(now)
   const contextRef = useRef(coachContext)
+  const persistenceRef = useRef(persistence)
+  const lastCheckpoint = useRef(-Infinity)
   const leadRef = useRef<LeadIn | null>(null)
 
   useEffect(() => {
@@ -65,10 +73,14 @@ export function usePlayer(steps: PlaybackStep[], coachContext: CoachContext): Pl
   }, [coachContext])
 
   useEffect(() => {
-    const fresh = createPlayer(steps)
-    stateRef.current = fresh
-    setState(fresh)
-  }, [steps])
+    persistenceRef.current = persistence
+  }, [persistence])
+
+  const save = useCallback((state: PlayerState, time: number) => {
+    if (state.status !== 'running' && state.status !== 'paused') return
+    persistenceRef.current?.checkpoint(state, time, contextRef.current.trainer)
+    lastCheckpoint.current = time
+  }, [])
 
   const apply = useCallback((transition: (current: PlayerState, time: number) => PlayerState) => {
     const time = clockNow()
@@ -129,11 +141,12 @@ export function usePlayer(steps: PlaybackStep[], coachContext: CoachContext): Pl
       setState(next)
     }
     setNow(time)
+    if (next !== previous || time - lastCheckpoint.current >= 1000) save(next, time)
     if (cues.length > 0) {
       // The timer never waits for the voice: cues are played ahead of time.
       void coach.play(cues)
     }
-  }, [])
+  }, [save])
 
   useEffect(() => {
     if (state.status !== 'running') {
@@ -152,7 +165,41 @@ export function usePlayer(steps: PlaybackStep[], coachContext: CoachContext): Pl
     }
   }, [state.status, apply])
 
-  useEffect(() => () => { coach.silence(); endSessionTrainer() }, [])
+  const guarding = !!persistence && (state.status === 'running' || state.status === 'paused')
+  useEffect(() => {
+    if (!guarding) return
+    const checkpoint = () => save(stateRef.current, clockNow())
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') checkpoint()
+    }
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      checkpoint()
+      event.preventDefault()
+      event.returnValue = true
+    }
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        coach.silence()
+        apply(pausePlayer)
+      } else {
+        checkpoint()
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onHidden)
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [guarding, apply, save])
+
+  const [restoredTrainer] = useState(persistence?.restored?.trainer)
+  useEffect(() => {
+    if (restoredTrainer && TRAINERS[restoredTrainer]) startSessionTrainer(restoredTrainer)
+    return () => { coach.silence(); endSessionTrainer() }
+  }, [restoredTrainer])
 
   return {
     state,

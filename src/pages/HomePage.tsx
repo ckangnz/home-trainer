@@ -18,6 +18,7 @@ import { useContent, useFormat, useLanguage, useT, type TFunction } from '@/i18n
 import './home.css'
 import { ExerciseFigure } from '@/components/ExerciseFigure'
 import { FoodToday } from '@/food/FoodToday'
+import { readOngoingWorkout } from '@/player/ongoingWorkout'
 import { AdUnit } from '@/ads/AdUnit'
 
 function greeting(t: TFunction, date: Date): string {
@@ -101,6 +102,12 @@ export function HomePage() {
   const firstName = user?.displayName?.split(' ')[0]
   const classic = ready && routines.length === 0 ? getCuratedWorkout('classic-7-minute') : undefined
   const settings = useSettings()
+  const ongoing = user ? readOngoingWorkout(user.uid) : null
+  const ongoingTitle = ongoing?.session.source.kind === 'curated'
+    ? content.workoutName({ id: ongoing.session.source.id, name: ongoing.session.title })
+    : ongoing?.session.source.kind === 'exercise'
+      ? content.exerciseName({ id: ongoing.session.source.id, name: ongoing.session.title })
+      : ongoing?.session.source.kind === 'cooldown' ? t('player.cooldown.name') : ongoing?.session.title
   const cheer = getExercise('jumping-jacks')
 
   return (
@@ -115,6 +122,14 @@ export function HomePage() {
             : t('app.home.ready')}
         </p>
       </header>
+
+      {ongoing ? (
+        <section className="card stack" aria-labelledby="ongoing-workout" style={{ padding: 'var(--space-4, 1rem)', marginBlockEnd: '1rem' }}>
+          <h2 id="ongoing-workout" className="section__title">{t('player.ongoing.title')}</h2>
+          <p className="muted">{ongoingTitle}</p>
+          <div><Link to={ongoing.path} className="btn btn--primary"><Icon name="play" />{t('player.ongoing.resume')}</Link></div>
+        </section>
+      ) : null}
 
       <section className="home-top">
         <div className="streak card">

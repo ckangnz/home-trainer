@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { BrowserRouter, useLocation } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { DataProvider } from '@/data/DataProvider'
 import { FriendsProvider } from '@/friends/FriendsProvider'
@@ -42,13 +42,17 @@ function ScrollToTop() {
   return null
 }
 
+// The data router lets the workout player block real browser history navigation.
+// Create it lazily so the static prerenderer can still import AppProviders.
+let router: ReturnType<typeof createBrowserRouter> | undefined
+
 export function App() {
+  router ??= createBrowserRouter([{ path: '*', element: <><ScrollToTop /><AppRoutes /></> }], {
+    basename: BASE_PATH || undefined,
+  })
   return (
     <AppProviders>
-      <BrowserRouter basename={BASE_PATH || undefined}>
-        <ScrollToTop />
-        <AppRoutes />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </AppProviders>
   )
 }
